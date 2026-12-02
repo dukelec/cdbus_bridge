@@ -13,7 +13,7 @@ TARGET = cdbridge_bl
 # version tag format: any_string_vX.Y, the nearest one wins; other tags (e.g.
 # archives) only when no version tag is reachable
 VER_MATCH := $(addprefix --match=,$(shell git tag -l | grep -E 'v[0-9]+\.[0-9]+$$'))
-GIT_DESCRIBE = git describe --tags $(1) $(VER_MATCH) 2>/dev/null || git describe --always --tags $(1)
+GIT_DESCRIBE = git describe --tags --first-parent $(1) $(VER_MATCH) 2>/dev/null || git describe --always --tags --first-parent $(1)
 GIT_VERSION_FULL := $(shell $(call GIT_DESCRIBE,--long --dirty))
 VERSION_MID := $(shell echo $(GIT_VERSION_FULL) | sed -E 's/.*v//' | sed -E 's/-g.*//')
 GIT_VERSION := $(shell \

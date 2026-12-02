@@ -49,12 +49,30 @@ static volatile bool usb_resumed = false;
 bool raw_mode = false; // raw mode: use usart1 instead of cdctl, no data format restrictions
 
 
-// Queue a frame for the host. Keeps FRAME_RESERVE frames in the free pool so
-// the two rx paths can never starve; once the pool runs low (host offline, or
-// not reading) the oldest queued frame is dropped, so the newest data wins.
+/*
+ * Frames a direction is holding, counted where they actually sit rather
+ * than tracked at every alloc and free. Neither may go past its own limit,
+ * so the other always has the rest, and a quiet direction lends everything
+ * it is not using to the busy one.
+ */
+uint32_t frame_dir_len(bool to_host)
+{
+    if (to_host)
+        return r_dev.rx_head.len + d_dev.tx_head.len + raw_rx_head.len;
+    return r_dev.tx_head.len + d_dev.rx_head.len + raw_tx_head.len;
+}
+
+bool frame_dir_ok(bool to_host)
+{
+    return frame_dir_len(to_host) < FRAME_DIR_MAX;
+}
+
+// Queue a frame for the host. Once this direction is at its share, or the
+// pool is down to its reserve (host offline, or not reading), the oldest
+// queued frame is dropped, so the newest data wins.
 void frame_cache_put(list_head_t *head, cd_frame_t *frame)
 {
-    while (frame_free_head.len < FRAME_RESERVE) {
+    while (!frame_dir_ok(true) || frame_free_head.len < FRAME_RESERVE) {
         cd_frame_t *old = cd_list_get(head);
         if (!old)
             break;
@@ -197,14 +215,16 @@ static unsigned raw_feed(const uint8_t *p, unsigned len)
     return p - start;
 }
 
-// parse what the host sent, as much as the pool can take: a frame every 5
-// bytes, so a whole packet could empty the pool under the controller. The
-// rest waits in the buffer and the next packet in the endpoint
+// parse what the host sent, as much as the pool above its reserve, or what is
+// left of the share, can take: a frame every 5 bytes, so a whole packet could
+// empty the pool under the controller. The rest waits in the buffer and the
+// next packet in the endpoint
 static void usb_rx_task(cdc_struct_type *pcdc)
 {
     while (true) {
         // signed: the receive interrupt may have drawn on the pool since
-        int room = (int)frame_free_head.len - FRAME_RESERVE;
+        int room = min((int)frame_free_head.len - FRAME_RESERVE,
+                FRAME_DIR_MAX - (int)frame_dir_len(false));
         if (room <= 0)
             break;
         if (usb_rx_pos == usb_rx_len) {

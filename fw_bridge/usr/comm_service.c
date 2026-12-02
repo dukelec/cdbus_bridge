@@ -241,10 +241,12 @@ void comm_service_poll(void)
 // for printf
 int _write(int file, char *data, int len)
 {
-    // never dip into the pool reserve for debug frames: the host may be offline
-    // and unable to drain them, while the same text goes out on the debug uart
-    // below in any case. None in the raw mode, whose port is a byte stream
-    if (csa.dbg_en && csa.bus_cfg.mode < 4 && frame_free_head.len > FRAME_RESERVE) {
+    // debug frames only from what is spare, not the pool reserve nor past the
+    // share of the host direction: the host may be offline and unable to drain
+    // them, while the same text goes out on the debug uart below in any case.
+    // None in the raw mode, whose port is a byte stream
+    if (csa.dbg_en && csa.bus_cfg.mode < 4 && frame_free_head.len > FRAME_RESERVE &&
+            frame_dir_ok(true)) {
         cd_frame_t *frm = cd_list_get(&frame_free_head);
         if (frm) {
             len = min(CDN_MAX_PAYLOAD, len);

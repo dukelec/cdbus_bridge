@@ -186,8 +186,12 @@ static void usb_rx_task(void)
     while (true) {
         // signed: the receive interrupt may have drawn on the pool since
         int room = (int)frame_free_head.len - FRAME_RESERVE;
-        if (room <= 0)
+        if (room <= 0) {
+            // held back by the pool, not an idle host: no parser timeout
+            if (rx_bf || cdc_rx_head.len)
+                d_dev.t_last = get_systick();
             break;
+        }
         if (!rx_bf) {
             rx_bf = list_get_entry_it(&cdc_rx_head, cdc_rx_buf_t);
             rx_pos = 0;

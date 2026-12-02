@@ -141,6 +141,9 @@ static void cdc_rx_task(void)
             break;
         cduart_rx_handle(&d_dev, rx_buf, n);
     }
+    // what is left in the fifo is held back by the bridge, not an idle host: no parser timeout
+    if (tud_cdc_available())
+        d_dev.t_last = get_systick();
 }
 
 static void cdc_tx_task(void)

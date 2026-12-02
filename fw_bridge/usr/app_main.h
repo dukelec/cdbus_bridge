@@ -29,10 +29,15 @@
 #define HW_VER_ADDR         0x1fff7008 // otp, 9 slots of 8 bytes (to 0x1fff704f), the last written one wins; same as cdfoc
 #define APP_CONF_VER        0x0204
 
-#define FRAME_MAX           80
+#define FRAME_MAX           160
 // keep this many frames in the free pool for the cdctl receive interrupt,
 // the one allocator that cannot wait; everything else backs off at this line
 #define FRAME_RESERVE       10
+// what a direction may hold, counted over every queue it uses. Neither may
+// go past it, so the other always has the rest to work with; nothing is
+// split evenly, whichever direction is busy gets everything the other one
+// is not using.
+#define FRAME_DIR_MAX       (FRAME_MAX * 4 / 5)
 
 #define CDC_RX_SIZE         64  // usb full-speed bulk transfers up to 64 bytes
 
@@ -86,6 +91,10 @@ extern list_head_t cdc_rx_head;
 extern list_head_t cdc_rx_free_head;
 extern list_head_t frame_free_head;
 void frame_cache_put(list_head_t *head, cd_frame_t *frame);
+// false once this direction holds its share of the pool; the caller must
+// not take another frame for it. to_host is bus -> host, else host -> bus.
+bool frame_dir_ok(bool to_host);
+uint32_t frame_dir_len(bool to_host);
 void cdc_rx_drop(void);
 extern cduart_dev_t d_dev;  // usb cdc
 extern volatile uint8_t cdc_dtr;

@@ -200,7 +200,7 @@ static unsigned raw_feed(const uint8_t *p, unsigned len)
 // parse what the host sent, as much as the pool can take: a frame every 5
 // bytes, so a whole packet could empty the pool under the controller. The
 // rest waits in the buffer and the next packet in the endpoint
-static void usb_rx_task(void)
+static void usb_rx_task(cdc_struct_type *pcdc)
 {
     while (true) {
         // signed: the receive interrupt may have drawn on the pool since
@@ -221,6 +221,9 @@ static void usb_rx_task(void)
             usb_rx_pos += n;
         }
     }
+    // what is left unread is held back by the pool, not an idle host: no parser timeout
+    if (usb_rx_pos != usb_rx_len || pcdc->g_rx_completed)
+        d_dev.t_last = get_systick();
 }
 
 
@@ -258,7 +261,7 @@ void PendSV_Handler(void)
         // main loop applies it after this handler, and the host's first
         // request follows the rate in the same instant
         if (cdc_rate_final == cdctl_baud_h)
-            usb_rx_task();
+            usb_rx_task(pcdc);
 
         if (pcdc->g_tx_completed) {
             if (tx_frame) {

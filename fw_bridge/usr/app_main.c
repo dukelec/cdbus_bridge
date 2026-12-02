@@ -324,10 +324,14 @@ void PendSV_Handler(void)
 
     uart_dma_rx();
 
+    cd_frame_t *frame;
     if (cdc_rate == 0xcdcd) {
         comm_service_poll();
+        // bus frames are not kept across the config mode: they would run the
+        // pool dry under the requests, and be stale afterwards
+        while ((frame = cdctl_recv_frame(&r_dev.cd_dev)) != NULL)
+            cd_list_put(&frame_free_head, frame);
     } else if (!raw_mode) {
-        cd_frame_t *frame;
         while ((frame = cd_list_get(&d_dev.rx_head)) != NULL)
             cdctl_send_frame(&r_dev.cd_dev, frame);
         while ((frame = cdctl_recv_frame(&r_dev.cd_dev)) != NULL)

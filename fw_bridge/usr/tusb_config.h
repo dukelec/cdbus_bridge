@@ -55,8 +55,9 @@ extern "C" {
 
 // One bus frame is at most 258 bytes with its crc, and the raw mode passes
 // through up to 255 at a time, so a buffer of 512 always takes a whole one.
+// Tx has to take two, or the upload falls behind a full bus at 50 Mbps.
 #define CFG_TUD_CDC_RX_BUFSIZE      512
-#define CFG_TUD_CDC_TX_BUFSIZE      512
+#define CFG_TUD_CDC_TX_BUFSIZE      1024
 
 // including the ethernet header; ipv6 needs at least 1280 on the link, so
 // this cannot be lowered to the bus frame size, see the packet size limit
